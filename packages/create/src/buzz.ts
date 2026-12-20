@@ -31,7 +31,7 @@ export const BUZZ_EXTENSION_MOUNT =
   `// workspace has beyond talking, which the bridge alone does not provide.\n` +
   `//\n` +
   `// Actions are signed with THIS AGENT's key and appear under its name.\n` +
-  `export { default } from "@kybernesis/buzz/extension";\n`;
+  `export { default } from "@kybernesis/buzz";\n`;
 
 /** Where the agent's Buzz key lives: inside the agent, so the bridge and the agent read the same file. */
 export function buzzKeyPath(appDir: string): string {

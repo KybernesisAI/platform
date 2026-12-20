@@ -77,6 +77,13 @@ Kybernesis. Eve is the plumbing; this repo is the ecosystem/moat.
   its peer range. Before publishing, `npm install --no-save eve@^<line>` then
   `node scripts/check-eve-line.mjs`. A moved peer range alone ships a broken
   build (notify 0.1.5 took two agents down).
+- **The eve 1.x line** (branch `maint/eve-1.0`, npm tag `eve-1.0`, registry
+  `r/eve-1.0/`): from 1.0 a line is the major, because a 1.x extension loads on
+  every later 1.x eve, so 1.21.0 is still line `1.0` (`eveLineOf` in
+  `packages/create/src/util.ts`). Packages build against the certified 1.x
+  (`EVE_VERSION` on that branch, 1.21.0 since 2026-12-20) and declare
+  `>=<that version> <2.0.0`, since a build needs the eve it was built with or
+  later. Master stays the 0.81 line (`latest`) until the cutover.
 - **Workflow tools** (`"use workflow"`, `ctx.ask`) live in the consuming
   agent's `agent/tools/`, written by the registry item; packages export pure
   helpers only, and nothing in the driver bundle may import Node builtins.

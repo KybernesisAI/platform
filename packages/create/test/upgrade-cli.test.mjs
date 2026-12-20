@@ -1096,12 +1096,30 @@ test("a failed eval gate after a line hop puts the old line's conversations back
 });
 
 test("an agent on a newer eve line than this kyb is refused, with the kyb for its line", () => {
+  const fix = fixture({ allCurrent: true, eveInstalled: "2.3.0", eveRange: "2.3.0" });
+  try {
+    const manifest = readFileSync(join(fix.dir, "package.json"), "utf8");
+    const result = runUpgrade(fix);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /npx --yes --package=@kybernesis\/create@eve-2\.0 kyb upgrade/);
+    assert.equal(readFileSync(join(fix.dir, "package.json"), "utf8"), manifest);
+    assert.doesNotMatch(commandLog(fix), /^npm (install|view @kybernesis\/buzz)/m);
+
+    const check = spawnSync(process.execPath, [cli, "upgrade", "--check"], { cwd: fix.dir, env: fix.env, encoding: "utf8" });
+    const plan = JSON.parse(check.stdout.split("\n").find((l) => l.startsWith("KYB_UPGRADE_PLAN ")).slice(17));
+    assert.deepEqual(plan, { ok: false, unresolved: ["eve"], changes: [], resetsConversations: false });
+  } finally {
+    fix.cleanup();
+  }
+});
+
+test("an agent on a newer eve of the same line is refused too, so kyb never carries it back", () => {
   const fix = fixture({ allCurrent: true, eveInstalled: "1.99.0", eveRange: "1.99.0" });
   try {
     const manifest = readFileSync(join(fix.dir, "package.json"), "utf8");
     const result = runUpgrade(fix);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /npx --yes --package=@kybernesis\/create@eve-1\.99 kyb upgrade/);
+    assert.match(result.stderr, /npx --yes --package=@kybernesis\/create@eve-1\.0 kyb upgrade/);
     assert.equal(readFileSync(join(fix.dir, "package.json"), "utf8"), manifest);
     assert.doesNotMatch(commandLog(fix), /^npm (install|view @kybernesis\/buzz)/m);
 

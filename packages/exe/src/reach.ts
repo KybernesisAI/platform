@@ -214,14 +214,19 @@ function fallbackDecision(defaults: ExeReachDefaults, env: Env, claudeModel: str
 
 type ProviderFactory<TProvider> = (config: { baseURL: string; apiKey: string }) => TProvider;
 
-export interface ExeModelReachOptions<TModel> extends ExeReachDefaults {
+/**
+ * Each surface keeps its own model type: newer AI SDK providers type a model by
+ * its provider options, so chat, responses, Messages and ChatGPT no longer
+ * unify into one type (see ExeModelOptions).
+ */
+export interface ExeModelReachOptions<TChat, TResponses = TChat, TAnthropic = TChat, TChatgpt = never> extends ExeReachDefaults {
   /** `createOpenAI` from `@ai-sdk/openai`: gateway non-Claude ids and BYOK OpenAI. */
   createOpenAI: (config: { baseURL: string; apiKey: string; fetch?: typeof globalThis.fetch }) => {
-    chat: (model: string) => TModel;
-    responses: (model: string) => TModel;
+    chat: (model: string) => TChat;
+    responses: (model: string) => TResponses;
   };
   /** `createAnthropic` from `@ai-sdk/anthropic`: gateway Claude ids, BYOK Anthropic, the subscription. */
-  createAnthropic: ProviderFactory<(model: string) => TModel>;
+  createAnthropic: ProviderFactory<(model: string) => TAnthropic>;
   /** Defaults to `process.env`; for tests. */
   env?: Env;
   /**
@@ -229,7 +234,7 @@ export interface ExeModelReachOptions<TModel> extends ExeReachDefaults {
    * Passed in like the provider factories; an agent that does not pass it
    * cannot take `chatgpt-sub` and stays on its authored route.
    */
-  chatgpt?: (model?: string) => TModel;
+  chatgpt?: (model?: string) => TChatgpt;
   /** Whether each subscription can run here. Defaults read the host; for tests. */
   probes?: SubscriptionProbes;
   /** Where the one boot line goes. Defaults to `console.warn` for a fallback and `console.info` otherwise. */
@@ -242,8 +247,10 @@ export interface ExeModelReachOptions<TModel> extends ExeReachDefaults {
  * Returns both because they belong together: a Claude subscription declares
  * the model's real 1M window, Grok 400k, the other routes the scaffold's 200k.
  */
-export function exeModelReach<TModel>(options: ExeModelReachOptions<TModel>): {
-  model: TModel;
+export function exeModelReach<TChat, TResponses = TChat, TAnthropic = TChat, TChatgpt = never>(
+  options: ExeModelReachOptions<TChat, TResponses, TAnthropic, TChatgpt>,
+): {
+  model: TChat | TResponses | TAnthropic | TChatgpt;
   modelContextWindowTokens: number;
 } {
   const env = options.env ?? process.env;

@@ -1,9 +1,19 @@
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
-export const EVE_VERSION = "1.0.0-rc.10";
-/** The npm dist-tag every @kybernesis package carries for EVE_VERSION's line, e.g. `eve-0.81`. */
-export const EVE_LINE_TAG = `eve-${EVE_VERSION.split(".").slice(0, 2).join(".")}`;
+export const EVE_VERSION = "1.21.0";
+/**
+ * The eve line a version belongs to: each 0.x minor was its own line (`0.81`),
+ * and from 1.0 the line is the major (`1.0` for every 1.x), because a 1.x
+ * extension loads on every later 1.x eve. The tag, the registry copy and the
+ * maint branch all carry this name.
+ */
+export const eveLineOf = (version: string): string => {
+  const [major = "0", minor = "0"] = version.split(/[.-]/);
+  return Number(major) >= 1 ? `${major}.0` : `${major}.${minor}`;
+};
+/** The npm dist-tag every @kybernesis package carries for EVE_VERSION's line, e.g. `eve-0.81` or `eve-1.0`. */
+export const EVE_LINE_TAG = `eve-${eveLineOf(EVE_VERSION)}`;
 /**
  * An install spec for a @kybernesis package on the certified line. A hand-written
  * range went stale at the 0.81 cutover (dispatch ^0.7.0 is the 0.68 build, and

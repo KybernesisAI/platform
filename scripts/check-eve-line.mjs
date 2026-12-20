@@ -20,9 +20,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+// Each 0.x minor was a line; from 1.0 the line is the major (1.21.0 is line 1.0).
+// Within a line the build must still be at least the declared floor (below).
 const line = (range) => {
   const m = /(\d+)\.(\d+)\.\d+/.exec(range ?? "");
-  return m ? `${m[1]}.${m[2]}` : null;
+  if (!m) return null;
+  return Number(m[1]) >= 1 ? `${m[1]}.0` : `${m[1]}.${m[2]}`;
 };
 
 let bad = 0;

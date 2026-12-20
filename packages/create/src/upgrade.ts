@@ -9,7 +9,7 @@ import { BUZZ_EXTENSION_MOUNT } from "./buzz.js";
 import { reconcileHostArtifact } from "./host-artifacts.js";
 import { assessPeerTree, staleRangeWarning } from "./peer-tree.js";
 import { dockerPruneCronArtifact } from "./docker-prune-cron.js";
-import { newestOnLine, type Candidate } from "./on-line-version.js";
+import { newestOnLine, versionCompare, type Candidate } from "./on-line-version.js";
 import { findMatchingAgentServiceUnit, repairManageRestart } from "./systemd.js";
 import { repairTerminalSandboxCleanupHooks } from "./sandbox-cleanup.js";
 import { repairExeClaudeRoute } from "./exe-claude-route.js";
@@ -866,12 +866,18 @@ function fail(message: string): void {
   process.exitCode = 1;
 }
 
+/**
+ * The eve line a version belongs to. Before 1.0 every minor was its own line
+ * (0.68, 0.81); from 1.0 a line is the major, because a 1.x extension loads on
+ * every later 1.x eve. So 1.0.0-rc.10 and 1.21.0 are both line 1.0.
+ */
 function majorMinor(version: string): [number, number] | null {
-  const match = /^(\d+)\.(\d+)(?:\.|$)/.exec(version);
+  const match = /^(\d+)\.(\d+)(?:\.|$|-)/.exec(version);
   if (!match) return null;
   const major = Number(match[1]);
   const minor = Number(match[2]);
-  return Number.isSafeInteger(major) && Number.isSafeInteger(minor) ? [major, minor] : null;
+  if (!Number.isSafeInteger(major) || !Number.isSafeInteger(minor)) return null;
+  return major >= 1 ? [major, 0] : [major, minor];
 }
 
 function installedPackageValue(cwd: string, name: string, expression: string): string | null {
@@ -1109,10 +1115,12 @@ export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
   const eveNow = installedPackageValue(cwd, "eve", ".version");
   const nowLine = eveNow ? majorMinor(eveNow) : null;
   const ownLine = majorMinor(EVE_VERSION);
-  if (nowLine && ownLine && (nowLine[0] > ownLine[0] || (nowLine[0] === ownLine[0] && nowLine[1] > ownLine[1]))) {
+  // Within one line, a kyb certified for an older eve must not carry the agent back to it.
+  const sameLineNewer = Boolean(eveNow && nowLine && ownLine && nowLine[0] === ownLine[0] && nowLine[1] === ownLine[1] && versionCompare(eveNow, EVE_VERSION) > 0);
+  if (nowLine && ownLine && (sameLineNewer || nowLine[0] > ownLine[0] || (nowLine[0] === ownLine[0] && nowLine[1] > ownLine[1]))) {
     if (options.check) printPlan({ ok: false, unresolved: ["eve"], changes: [], resetsConversations: false });
     fail(
-      `This agent runs eve ${eveNow}, a newer line than this kyb is certified for (${EVE_VERSION}). ` +
+      `This agent runs eve ${eveNow}, newer than this kyb is certified for (${EVE_VERSION}). ` +
         `Run the kyb for its line:\n  npx --yes --package=@kybernesis/create@eve-${nowLine[0]}.${nowLine[1]} kyb upgrade\n` +
         `Nothing was changed.`,
     );

@@ -52,7 +52,14 @@ const tagged = (deps) =>
  */
 const LINE_PATCHES = {
   // eve 1.0 exports the built-in tool definitions themselves, not factories.
-  "eve-1.0": [{ from: "export default noReply();", to: "export default noReply;" }],
+  "eve-1.0": [
+    { from: "export default noReply();", to: "export default noReply;" },
+    // eve 1.7 refuses an extension mounted from a package subpath; the package
+    // root's default export is the same extension.
+    { from: 'from "@kybernesis/buzz/extension"', to: 'from "@kybernesis/buzz"' },
+    { from: 'from "@kybernesis/notify/extension"', to: 'from "@kybernesis/notify"' },
+    { from: 'from "@kybernesis/artifacts/extension"', to: 'from "@kybernesis/artifacts"' },
+  ],
 };
 
 const patched = (item) => {

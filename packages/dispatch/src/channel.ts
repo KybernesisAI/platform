@@ -66,6 +66,17 @@ export interface DispatchChannelOptions {
   extraAuth?: Parameters<typeof eveChannel>[0] extends { auth?: infer A }
     ? A
     : never;
+  /**
+   * Who may use a session they did not start. Since eve 1.10 a session serves
+   * only its members (whoever created it, and the principal it runs as), so a
+   * person's phone, Studio and Buzz, an owner answering an approval, or a
+   * routine posting into the person's thread can get "no such session".
+   * Defaults to every caller that passed this channel's auth, which is how
+   * these agents behaved before 1.10: the auth walk (control-plane grants,
+   * governed edges, enumerated peers) is the gate. Pass a stricter rule to
+   * narrow it.
+   */
+  sessionAccess?: Parameters<typeof eveChannel>[0] extends { sessionAccess?: infer S } ? S : never;
 }
 
 /**
@@ -166,6 +177,7 @@ export function dispatchChannel(options: DispatchChannelOptions) {
     ],
     // Enumerated peers OR a verified a2a agent principal (whose edge grant was
     // checked at mint, ≤TTL ago) may assert a forwarded end-user principal.
+    sessionAccess: options.sessionAccess ?? (() => true),
     trustedForwarders: (forwarder) =>
       (typeof forwarder.subject === "string" && subjectSet.has(forwarder.subject)) ||
       (Boolean(governed) &&
