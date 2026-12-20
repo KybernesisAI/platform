@@ -50,3 +50,33 @@ export function hasPendingWork(turn: EveEvalTurn): boolean {
     return typeof output === "object" && output !== null && !Array.isArray(output) && (output as { status?: unknown }).status === "working";
   });
 }
+
+/** What a bounded start saw: the finished turn, or the events so far. */
+export interface BoundedStart {
+  /** The turn, when it ended within the wait; null when it was still working. */
+  turn: EveEvalTurn | null;
+  /** Every event the turn produced before it ended or the wait ran out. */
+  events: readonly { type: string; data?: unknown }[];
+}
+
+/**
+ * Send `message` on a fresh session and wait at most `waitMs` for the turn.
+ *
+ * eve 1.x keeps the turn open while a remote peer works, and a peer answers by
+ * calling back into the agent's public URL, which an eval server never has.
+ * `t.send` would wait for that answer until the eval's own timeout and check
+ * nothing. A turn still working at the bound is cancelled and its events are
+ * returned, so the case judges what the agent did so far.
+ */
+export async function startBounded(t: EveEvalContext, message: string, waitMs: number): Promise<BoundedStart> {
+  const session = await t.session();
+  const live = await session.start(message);
+  const turn = await Promise.race([
+    live.result(),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), waitMs)),
+  ]);
+  if (turn) return { turn, events: turn.events };
+  const events = [...live.events];
+  await live.cancel().catch(() => undefined);
+  return { turn: null, events };
+}
