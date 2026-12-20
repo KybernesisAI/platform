@@ -15,7 +15,7 @@ test("the bridge unit runs from the agent directory with its .env.local", () => 
 test("names and paths match what the rest of the toolchain expects", () => {
   assert.equal(buzzBridgeUnitName("planner"), "planner-buzz-bridge");
   assert.equal(buzzKeyPath("/home/exedev/planner"), "/home/exedev/planner/.buzz/agent-key.json");
-  assert.match(BUZZ_EXTENSION_MOUNT, /export \{ default \} from "@kybernesis\/buzz\/extension";/);
+  assert.match(BUZZ_EXTENSION_MOUNT, /export \{ default \} from "@kybernesis\/buzz";/);
 });
 
 test("the bridge units serving an agent are found by folder, whatever they are called", async () => {

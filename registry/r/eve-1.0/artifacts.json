@@ -12,7 +12,7 @@
       "path": "registry/artifacts.ts",
       "type": "registry:file",
       "target": "agent/extensions/artifacts.ts",
-      "content": "// Artifacts: pages this agent makes for a person (reports, dashboards,\n// trackers) that KYBER Studio and the phone draw inline as cards. They are\n// stored on this agent's machine and served to the person who asked by the\n// @kybernesis/manage routes. See @kybernesis/artifacts.\nexport { default } from \"@kybernesis/artifacts/extension\";\n"
+      "content": "// Artifacts: pages this agent makes for a person (reports, dashboards,\n// trackers) that KYBER Studio and the phone draw inline as cards. They are\n// stored on this agent's machine and served to the person who asked by the\n// @kybernesis/manage routes. See @kybernesis/artifacts.\nexport { default } from \"@kybernesis/artifacts\";\n"
     }
   ],
   "$schema": "https://ui.shadcn.com/schema/registry-item.json"

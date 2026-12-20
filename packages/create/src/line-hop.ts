@@ -123,6 +123,9 @@ const ASK_TOOLS: ReadonlyArray<{ path: string; helper: string; explain: (source:
   },
 ];
 
+/** A mount of one of our extensions from its `/extension` subpath, which eve 1.7 refuses. */
+const EXTENSION_SUBPATH_MOUNT = /from "@kybernesis\/(buzz|notify|artifacts)\/extension"/g;
+
 const EXECUTE_WORKFLOW = /( {2})async execute\(input, ctx\) \{(\n\s*"use workflow";)/;
 
 export interface SourceMigration {
@@ -191,6 +194,16 @@ export function migrateSources(cwd: string, { write = true }: { write?: boolean 
       file: rel(path),
       action: `rewrite ${names.map((n) => `\`${n}\``).join(" and ")}: eve 0.81 finds tools with \`eve__search\`, calls them with \`eve__tool\`, and loads skills with \`eve__skill\``,
     });
+  }
+
+  // eve 1.7 refuses an extension mounted from a package subpath. Our packages'
+  // roots default-export the same extension, so the mount moves to the root.
+  for (const path of walk(join(cwd, "agent/extensions"), (name) => /\.[cm]?[jt]s$/.test(name))) {
+    const source = readFileSync(path, "utf8");
+    const moved = source.replace(EXTENSION_SUBPATH_MOUNT, 'from "@kybernesis/$1"');
+    if (moved === source) continue;
+    if (write) writeFileSync(path, moved);
+    result.updated.push(rel(path));
   }
 
   // eve 1.0 renamed or removed these; code that still uses them no longer compiles or never fires.

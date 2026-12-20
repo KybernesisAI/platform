@@ -7,7 +7,10 @@ import { test } from "node:test";
 import { notifyMountTs } from "../dist/templates.js";
 import { needsNotify, repairNotifyMount } from "../dist/upgrade.js";
 
-const registryItem = JSON.parse(readFileSync(new URL("../../../registry/r/notify.json", import.meta.url), "utf8"));
+import { EVE_LINE_TAG } from "../dist/util.js";
+
+// The line's copy of the registry: the one an agent on this kyb's eve installs from.
+const registryItem = JSON.parse(readFileSync(new URL(`../../../registry/r/${EVE_LINE_TAG}/notify.json`, import.meta.url), "utf8"));
 
 test("a Studio agent without notify needs it; anything else is left alone", () => {
   assert.equal(needsNotify({ "@kybernesis/manage": "^0.8.0" }), true);

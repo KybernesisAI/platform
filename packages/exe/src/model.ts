@@ -7,8 +7,14 @@
  * no provider key ever lands on the host.
  */
 
-/** Options for {@link exeModel}. */
-export interface ExeModelOptions<TModel> {
+/**
+ * Options for {@link exeModel}.
+ *
+ * The three model types are separate because newer AI SDK providers type each
+ * surface's model by its own provider options (chat, responses and Messages
+ * differ), so one shared type no longer unifies and every caller failed tsc.
+ */
+export interface ExeModelOptions<TChat, TResponses = TChat, TAnthropic = never> {
   /**
    * Model id served by the integration (e.g. `"gpt-5.6-sol"`). Must be a model
    * the integration's OpenAI provider actually exposes — check with
@@ -27,8 +33,8 @@ export interface ExeModelOptions<TModel> {
    * agent already depends on.
    */
   createOpenAI: (config: { baseURL: string; apiKey: string }) => {
-    chat: (model: string) => TModel;
-    responses: (model: string) => TModel;
+    chat: (model: string) => TChat;
+    responses: (model: string) => TResponses;
   };
   /**
    * Which OpenAI surface to call.
@@ -60,7 +66,7 @@ export interface ExeModelOptions<TModel> {
    * With this passed, an `anthropic/*` EXE_MODEL goes to Messages with the
    * provider prefix dropped (the gateway takes the bare id there).
    */
-  createAnthropic?: (config: { baseURL: string; apiKey: string }) => (model: string) => TModel;
+  createAnthropic?: (config: { baseURL: string; apiKey: string }) => (model: string) => TAnthropic;
 }
 
 type CallOptions = {
@@ -92,7 +98,9 @@ type CallOptions = {
  * It is harmless when the integration is gateway- or API-key-backed, so the
  * same agent file works against any provider source.
  */
-export function exeModel<TModel>(options: ExeModelOptions<TModel>): TModel {
+export function exeModel<TChat, TResponses = TChat, TAnthropic = never>(
+  options: ExeModelOptions<TChat, TResponses, TAnthropic>,
+): TChat | TResponses | TAnthropic {
   /**
    * Refuse an empty model id at construction.
    *
@@ -273,5 +281,5 @@ export function exeModel<TModel>(options: ExeModelOptions<TModel>): TModel {
   };
   // The wrapper is call-compatible with the provider's model; hand back the
   // provider's own type so callers need no cast at the defineAgent() call site.
-  return wrapped as TModel;
+  return wrapped as TChat | TResponses;
 }

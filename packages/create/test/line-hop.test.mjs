@@ -179,3 +179,23 @@ test("code that uses what eve 1.0 renamed is reported, never rewritten", () => {
     a.cleanup();
   }
 });
+
+test("our extensions mounted from their /extension subpath move to the package root, which eve 1.7 requires", () => {
+  const a = agent({
+    "package.json": "{}",
+    "agent/extensions/buzz.ts": '// hands\nexport { default } from "@kybernesis/buzz/extension";\n',
+    "agent/extensions/notify.ts": 'export { default } from "@kybernesis/notify/extension";\n',
+    "agent/extensions/arcana.ts": 'import arcana from "@kybernesis/arcana";\nexport default arcana({});\n',
+  });
+  try {
+    const dry = migrateSources(a.dir, { write: false });
+    assert.deepEqual(dry.updated.sort(), ["agent/extensions/buzz.ts", "agent/extensions/notify.ts"]);
+    assert.match(a.read("agent/extensions/buzz.ts"), /buzz\/extension/);
+    migrateSources(a.dir);
+    assert.equal(a.read("agent/extensions/buzz.ts"), '// hands\nexport { default } from "@kybernesis/buzz";\n');
+    assert.equal(a.read("agent/extensions/notify.ts"), 'export { default } from "@kybernesis/notify";\n');
+    assert.deepEqual(migrateSources(a.dir).updated, []);
+  } finally {
+    a.cleanup();
+  }
+});
