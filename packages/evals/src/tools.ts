@@ -93,3 +93,22 @@ export function completedToolNames(events: readonly { type: string; data?: unkno
 export function completedFrom(events: readonly { type: string; data?: unknown }[], suffixes: readonly string[]): boolean {
   return completedToolNames(events).some((name) => suffixes.some((suffix) => name.endsWith(suffix)));
 }
+
+/**
+ * Calls that were requested and have not settled yet (eve 1.0 events), by
+ * name. A turn still working on one of these is waiting on that work.
+ */
+export function unsettledCallNames(events: readonly { type: string; data?: unknown }[]): string[] {
+  const open = new Map<string, string>();
+  for (const event of events) {
+    const data = (event.data ?? {}) as { callId?: unknown; capability?: { name?: unknown; kind?: unknown } };
+    if (typeof data.callId !== "string") continue;
+    if (event.type === "call.requested") {
+      const name = typeof data.capability?.name === "string" ? data.capability.name : String(data.capability?.kind ?? "call");
+      open.set(data.callId, name);
+    } else if (event.type === "call.settled") {
+      open.delete(data.callId);
+    }
+  }
+  return [...open.values()];
+}
