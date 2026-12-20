@@ -160,7 +160,7 @@ function recipeHash(): string {
 // Kept in step with package.json by a test. Not read from package.json at run
 // time: eve bundles the agent's modules, so a relative require of
 // "../package.json" resolves inside eve's build output and throws.
-export const COMPUTER_VERSION = "0.5.1";
+export const COMPUTER_VERSION = "0.6.0";
 
 /**
  * eve's computer-use stack revision (its `COMPUTER_USE_REVALIDATION_KEY`).
@@ -168,7 +168,7 @@ export const COMPUTER_VERSION = "0.5.1";
  * it is copied here, and a test fails when the installed eve's differs.
  * @internal
  */
-export const COMPUTER_USE_REVALIDATION_KEY = "computer-use:0.12.5:2026-11-03.1";
+export const COMPUTER_USE_REVALIDATION_KEY = "computer-use:0.12.5:2026-11-13.1";
 
 /** Identifies what a bake contains: this package's prepare and eve's computer-use stack. */
 export function bakeKey(): string {

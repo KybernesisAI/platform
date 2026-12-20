@@ -107,7 +107,13 @@ for (const dir of readdirSync("packages")) {
   packages.set(pkg.name, { dir, pkg });
 }
 
-const lineOf = (version) => /^(\d+\.\d+)\./.exec(version)?.[1];
+// Each 0.x minor was a line; from 1.0 the line is the major (1.21.0 is line 1.0),
+// matching eveLineOf in packages/create/src/util.ts.
+const lineOf = (version) => {
+  const m = /^(\d+)\.(\d+)[.-]/.exec(version ?? "");
+  if (!m) return undefined;
+  return Number(m[1]) >= 1 ? `${m[1]}.0` : `${m[1]}.${m[2]}`;
+};
 const eveVersion = /EVE_VERSION = "([^"]+)"/.exec(readFileSync("packages/create/src/util.ts", "utf8"))?.[1];
 const lineTag = eveVersion ? `eve-${lineOf(eveVersion)}` : null;
 if (!lineTag) fail("Could not read EVE_VERSION from packages/create/src/util.ts.");

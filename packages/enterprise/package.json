@@ -1,6 +1,6 @@
 {
   "name": "@kybernesis/enterprise",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Kybernesis enterprise governance for eve agents: control-plane token verification and per-agent grant enforcement (kybernesisAuth).",
   "license": "Apache-2.0",
   "type": "module",
@@ -36,11 +36,11 @@
   },
   "devDependencies": {
     "@types/node": "24.x",
-    "eve": "1.0.0-rc.10",
+    "eve": "1.21.0",
     "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "eve": ">=1.0.0-rc.10 <2.0.0"
+    "eve": ">=1.21.0 <2.0.0"
   },
   "engines": {
     "node": ">=20"

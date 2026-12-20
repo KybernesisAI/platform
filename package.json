@@ -5,8 +5,7 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "fixtures/*",
-    "packages/create/*"
+    "fixtures/*"
   ],
   "scripts": {
     "build": "node scripts/build-workspaces.mjs",
