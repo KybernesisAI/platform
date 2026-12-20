@@ -40,8 +40,8 @@
     "NOTICE"
   ],
   "scripts": {
-    "build": "eve extension build && tsc -p tsconfig.build.json",
-    "prepack": "eve extension build && tsc -p tsconfig.build.json",
+    "build": "eve extension build && tsc -p tsconfig.build.json && node ../../scripts/root-default-types.mjs",
+    "prepack": "eve extension build && tsc -p tsconfig.build.json && node ../../scripts/root-default-types.mjs",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "node ../../scripts/prepublish.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
