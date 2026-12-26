@@ -19,6 +19,8 @@ export interface McpServer {
 export interface McpTool {
   name: string;
   description?: string;
+  /** JSON Schema for the arguments, as the server declares it. */
+  inputSchema?: Record<string, unknown>;
 }
 
 interface Session {
@@ -28,6 +30,17 @@ interface Session {
 }
 
 const sessions = new Map<string, Session>();
+
+/**
+ * Whose session this is: the server and the credential it was opened with.
+ *
+ * Keyed on the URL alone, two people who added the same server shared one
+ * session id, and the second person's calls went out under a session the
+ * first person's handshake opened. Kept in memory only, like the headers.
+ */
+function sessionKey(server: McpServer): string {
+  return JSON.stringify([server.url, Object.entries(server.headers ?? {}).sort()]);
+}
 
 /**
  * Read one JSON-RPC message from a response.
@@ -112,7 +125,7 @@ async function rpc(
 
 /** Handshake once per server, then reuse. */
 async function connect(server: McpServer): Promise<Session> {
-  const existing = sessions.get(server.url);
+  const existing = sessions.get(sessionKey(server));
   if (existing) return existing;
 
   const session: Session = { nextId: 1 };
@@ -130,14 +143,23 @@ async function connect(server: McpServer): Promise<Session> {
   // everything after initialize without it.
   await rpc(server, "notifications/initialized", undefined, session, true).catch(() => undefined);
 
-  sessions.set(server.url, session);
+  sessions.set(sessionKey(server), session);
   return session;
 }
 
 export async function listMcpTools(server: McpServer): Promise<McpTool[]> {
+  const list = async (session: Session) =>
+    ((await rpc(server, "tools/list", {}, session)) as { tools?: McpTool[] } | null)?.tools ?? [];
   const session = await connect(server);
-  const result = (await rpc(server, "tools/list", {}, session)) as { tools?: McpTool[] };
-  return result?.tools ?? [];
+  try {
+    return await list(session);
+  } catch {
+    // Same as a call: a server that restarted or expired our session refuses
+    // the old id. Without a fresh handshake here the server's tools vanished
+    // from every turn until the agent itself restarted.
+    sessions.delete(sessionKey(server));
+    return await list(await connect(server));
+  }
 }
 
 export async function callMcpTool(
@@ -152,7 +174,7 @@ export async function callMcpTool(
     // A session can be dropped by the server (restart, idle expiry). One retry
     // from a fresh handshake turns that into a slow call instead of a failure
     // the user sees.
-    sessions.delete(server.url);
+    sessions.delete(sessionKey(server));
     const fresh = await connect(server);
     return await rpc(server, "tools/call", { name, arguments: args }, fresh);
   }

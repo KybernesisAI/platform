@@ -195,21 +195,12 @@ export function toolInputSchema(tool: { inputSchema?: Record<string, unknown> })
   return objectSchema(spec) as z.ZodType;
 }
 
-/**
- * Resolved tool lists, briefly.
- *
- * Per-turn resolution without this puts a network round trip in front of every
- * message. Keyed by principal, because the entire point is that two people get
- * different tools — a cache that forgot whose would hand one person's
- * connections to another.
- */
+/** One connected account of a service. */
 interface ConnectedAccount {
   id: string;
   /** What the person named it. Null when the service has only one account. */
   label: string | null;
 }
-
-const memo = new Map<string, { at: number; tools: RemoteTool[]; accounts: Accounts }>();
 
 /** Connected accounts per service slug, as the control plane reports them. */
 type Accounts = Record<string, ConnectedAccount[]>;
@@ -239,31 +230,36 @@ function slug(label: string): string {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 }
 
+/** Worth asking again next turn: the control plane was down or busy, not saying no. */
+function passing(status: number): boolean {
+  return status >= 500 || status === 429 || status === 408;
+}
+
+/** The last /tools answer per principal, sent back as If-None-Match so an unchanged list costs a 304. */
+const lastTools = new Map<string, { etag: string; tools: RemoteTool[]; accounts: Accounts }>();
+
 async function fetchTools(
   options: ConnectorToolsOptions,
   user?: string,
-): Promise<{ tools: RemoteTool[]; accounts: Accounts }> {
+): Promise<{ tools: RemoteTool[]; accounts: Accounts; failed?: true }> {
   const credential = credentialOf(options);
   const empty = { tools: [] as RemoteTool[], accounts: {} as Accounts };
   if (!credential) return empty;
-
-  const key = user ?? "(shared)";
-  const ttl = options.cacheMs ?? 60_000;
-  const cached = memo.get(key);
-  if (cached && Date.now() - cached.at < ttl) {
-    return { tools: cached.tools, accounts: cached.accounts };
-  }
+  const key = JSON.stringify([base(options), credential, user ?? null]);
+  const last = lastTools.get(key);
   try {
     const res = await fetch(`${base(options)}/api/connectors/tools`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${credential}`,
+        ...(last ? { "if-none-match": last.etag } : {}),
       },
       body: JSON.stringify({ ...(user ? { user } : {}) }),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!res.ok) return empty;
+    if (res.status === 304 && last) return { tools: last.tools, accounts: last.accounts };
+    if (!res.ok) return passing(res.status) ? { ...empty, failed: true } : empty;
     const body = (await res.json()) as { tools?: RemoteTool[]; accounts?: Accounts };
     const tools = body.tools ?? [];
     // Lower-cased keys: the toolkit on a tool and the slug on an account come
@@ -271,12 +267,14 @@ async function fetchTools(
     const accounts: Accounts = Object.fromEntries(
       Object.entries(body.accounts ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
     );
-    memo.set(key, { at: Date.now(), tools, accounts });
+    const etag = res.headers.get("etag");
+    if (etag) lastTools.set(key, { etag, tools, accounts });
+    else lastTools.delete(key);
     return { tools, accounts };
   } catch {
     // A control plane that cannot be reached means no connector tools this
-    // session, not a broken agent. Everything authored still works.
-    return empty;
+    // turn, not a broken agent. Everything authored still works.
+    return { ...empty, failed: true };
   }
 }
 
@@ -291,9 +289,9 @@ async function fetchTools(
 async function fetchMcpServers(
   options: ConnectorToolsOptions,
   user?: string,
-): Promise<McpServer[]> {
+): Promise<{ servers: McpServer[]; failed?: true }> {
   const credential = credentialOf(options);
-  if (!credential) return [];
+  if (!credential) return { servers: [] };
   try {
     const res = await fetch(`${base(options)}/api/connectors/mcp`, {
       method: "POST",
@@ -301,11 +299,11 @@ async function fetchMcpServers(
       body: JSON.stringify({ ...(user ? { user } : {}) }),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return passing(res.status) ? { servers: [], failed: true } : { servers: [] };
     const body = (await res.json()) as { servers?: McpServer[] };
-    return body.servers ?? [];
+    return { servers: body.servers ?? [] };
   } catch {
-    return [];
+    return { servers: [], failed: true };
   }
 }
 
@@ -373,24 +371,80 @@ interface Observed {
   user: string | null;
   tools: RemoteTool[];
   accounts: Accounts;
-  servers: { server: McpServer; remote: { name: string; description?: string }[] }[];
+  servers: { server: McpServer; remote: { name: string; description?: string; inputSchema?: Record<string, unknown> }[] }[];
+  /** The control plane could not be asked, so this is less than the person has. */
+  failed?: true;
 }
 
+/**
+ * What this principal can use, asked of the control plane at most once a
+ * minute (`cacheMs`) and once at a time.
+ *
+ * Every turn used to cost two control-plane requests one after the other
+ * (tools, then MCP servers, the second never cached) plus a tools/list to
+ * every remote MCP server, also one after the other. Those requests kept the
+ * control plane's database from ever going idle and put several round trips
+ * in front of each reply. Now they run together, the whole observation is
+ * reused for `cacheMs`, and turns that arrive together share one request.
+ *
+ * Keyed by principal and credential: two people get different tools, and a
+ * cache that forgot whose would hand one person's connections to another.
+ * A failed read is not kept, so the next turn asks again.
+ */
+const observations = new Map<string, { at: number; value: Promise<Observed> }>();
+
 async function observe(options: ConnectorToolsOptions, user: string | undefined): Promise<Observed> {
-  const { tools, accounts } = await fetchTools(options, user);
-  const servers: Observed["servers"] = [];
-  for (const server of await fetchMcpServers(options, user)) {
-    try {
-      const remote = (await listMcpTools(server)).map((t) => ({
-        name: t.name,
-        ...(t.description ? { description: t.description } : {}),
-      }));
-      servers.push({ server, remote });
-    } catch {
-      // One unreachable server must not cost the others their tools.
-    }
-  }
-  return { user: user ?? null, tools, accounts, servers };
+  const key = JSON.stringify([base(options), credentialOf(options) ?? "", user ?? null]);
+  const ttl = options.cacheMs ?? 60_000;
+  const held = observations.get(key);
+  if (held && Date.now() - held.at < ttl) return held.value;
+
+  const value = observeNow(options, user);
+  const entry = { at: Date.now(), value };
+  observations.set(key, entry);
+  value.then(
+    (observed) => {
+      // An answer that came back empty because the control plane could not be
+      // reached is not worth a minute of no tools.
+      if (observed.failed && observations.get(key) === entry) observations.delete(key);
+    },
+    () => {
+      if (observations.get(key) === entry) observations.delete(key);
+    },
+  );
+  return value;
+}
+
+async function observeNow(options: ConnectorToolsOptions, user: string | undefined): Promise<Observed> {
+  const [connected, listed] = await Promise.all([fetchTools(options, user), fetchMcpServers(options, user)]);
+  const servers = await Promise.all(
+    listed.servers.map(async (server) => {
+      try {
+        const remote = (await listMcpTools(server)).map((t) => ({
+          name: t.name,
+          ...(t.description ? { description: t.description } : {}),
+          ...(t.inputSchema && typeof t.inputSchema === "object" ? { inputSchema: t.inputSchema } : {}),
+        }));
+        return { server, remote };
+      } catch {
+        // One unreachable server must not cost the others their tools.
+        return undefined;
+      }
+    }),
+  );
+  return {
+    user: user ?? null,
+    tools: connected.tools,
+    accounts: connected.accounts,
+    servers: servers.filter((s): s is NonNullable<typeof s> => s !== undefined),
+    ...(connected.failed || listed.failed ? { failed: true } : {}),
+  };
+}
+
+/** Forget what was observed, so the next turn asks the control plane again. Tests, and after a connect. */
+export function forgetConnectorCache(): void {
+  observations.clear();
+  lastTools.clear();
 }
 
 export function connectorTools(options: ConnectorToolsOptions = {}) {
@@ -413,7 +467,7 @@ export function connectorTools(options: ConnectorToolsOptions = {}) {
           defineTool({
             description: `${tool.description ?? tool.name} — from ${server.name}.`,
             ...(options.askBeforeSending === false ? {} : { approval: askBeforeSending() }),
-            inputSchema: z.object({}).passthrough(),
+            inputSchema: toolInputSchema(tool),
             execute: async (input: Record<string, unknown>) =>
               boundResult(await callMcpTool(server, tool.name, input), options.maxResultChars ?? DEFAULT_MAX_RESULT_CHARS),
           }),
