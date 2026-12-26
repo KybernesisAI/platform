@@ -32,11 +32,11 @@ test("the manifest drops the browser extension, pins GitHub tools, raises ai and
   const first = migrateManifest(pkg, LINE_URL);
   assert.deepEqual(first.moves.map((m) => [m.name, m.from, m.to]), [
     ["@agent-browser/eve", "0.34.0", null],
-    ["@github-tools/eve-extension", "^0.8.0", "0.8.1"],
-    ["ai", "^7.0.105", "^7.0.137"],
+    ["@github-tools/eve-extension", "^0.8.0", "0.16.0"],
+    ["ai", "^7.0.105", "^7.1.4"],
   ]);
-  assert.deepEqual(pkg.dependencies, { "@github-tools/eve-extension": "0.8.1", ai: "^7.0.137", eve: "0.68.0" });
-  assert.equal(pkg.overrides.ai, "^7.0.137");
+  assert.deepEqual(pkg.dependencies, { "@github-tools/eve-extension": "0.16.0", ai: "^7.1.4", eve: "0.68.0" });
+  assert.equal(pkg.overrides.ai, "^7.1.4");
   assert.equal(pkg.registries["@kybernesis"], LINE_URL);
 
   const again = migrateManifest(pkg, LINE_URL);
@@ -51,7 +51,7 @@ test("a registry on an older eve line moves to the certified line's copy", () =>
 });
 
 test("a registry pointed somewhere of the owner's choosing, and an ai range already high enough, are left alone", () => {
-  const pkg = { dependencies: { ai: "^7.1.0" }, registries: { "@kybernesis": "https://example.test/{name}.json" } };
+  const pkg = { dependencies: { ai: "^7.1.15" }, registries: { "@kybernesis": "https://example.test/{name}.json" } };
   assert.deepEqual(migrateManifest(pkg, LINE_URL), { moves: [], registry: null });
 });
 

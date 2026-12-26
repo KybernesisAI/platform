@@ -448,6 +448,11 @@ export async function doctor(): Promise<void> {
       const envVar = /envVar:\s*"([A-Z0-9_]+)"/.exec(src)?.[1] ?? /process\.env\.([A-Z0-9_]+)/.exec(src)?.[1];
       if (!envVar) add("warn", `dispatch edge ${name}: no env-var URL found`, "use remotePeer({ envVar }) so the target is repointable");
       else if (env[envVar]) add("pass", `dispatch edge ${name} → $${envVar} set locally`, "confirm it's also set on the Vercel project");
+      // A governed edge resolves the peer's address from the control plane's
+      // registry, and a fallbackUrl covers a registry that cannot answer; the
+      // env var is only an override, so leaving it unset is the normal case.
+      else if (/fallbackUrl\s*:/.test(src) || (/governed\s*:/.test(src) && /callee\s*:/.test(src)))
+        add("pass", `dispatch edge ${name} → address from the registry ($${envVar} is only an override)`);
       else add("warn", `dispatch edge ${name}: $${envVar} unset locally`, `printf "<peer-url>" | vercel env add ${envVar} production (and vercel env pull)`);
       if (src.includes("defineRemoteAgent") && !src.includes("forwardPrincipal"))
         add("warn", `dispatch edge ${name}: forwardPrincipal not set`, "peer will see this app's service identity, not the human — use remotePeer() for the safe defaults");

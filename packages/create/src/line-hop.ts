@@ -20,15 +20,19 @@ const KYBERNESIS_REGISTRY = /^https:\/\/registry\.kybernesis\.ai\/r\/(eve-\d+\.\
  * and refused at discovery. Move them with the eve certification, never on
  * their own.
  */
-export const THIRD_PARTY_PINS: Readonly<Record<string, string>> = { "@github-tools/eve-extension": "0.8.1" };
+// 0.16.0 is what the 1.x line was certified with (Kyber and Foreman on eve
+// 1.21.0, 2026-12-20). 0.8.1 was the 0.81 line's: left here, `kyb upgrade` and
+// `kyb add --engineer` moved a 1.x agent back to a release eve 1.x refuses at
+// discovery, which takes the agent down at its next build.
+export const THIRD_PARTY_PINS: Readonly<Record<string, string>> = { "@github-tools/eve-extension": "0.16.0" };
 
 /** Third-party extensions with no release that mounts on the certified eve, and why. */
 export const DROPPED_EXTENSIONS: Readonly<Record<string, string>> = {
-  "@agent-browser/eve": "no release mounts on eve 0.81; the agent reads pages on its own computer (open_browser)",
+  "@agent-browser/eve": "no release mounts on the certified eve; the agent reads pages on its own computer (open_browser)",
 };
 
-/** eve 0.81.1 peers on ai ^7.0.137; an agent's own range for ai must allow it. */
-export const AI_FLOOR = "7.0.137";
+/** eve 1.21.0 peers on ai ^7.1.4; an agent's own range for ai must allow it. */
+export const AI_FLOOR = "7.1.4";
 
 /** Exactly what `eve add extension/agent-browser` wrote. */
 export const AGENT_BROWSER_MOUNT = `import browser from "@agent-browser/eve";\n\nexport default browser({});\n`;

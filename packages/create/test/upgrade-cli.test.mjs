@@ -1056,7 +1056,7 @@ test("a hop to a new eve line moves the scaffold's third-party extensions, judge
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const pkg = JSON.parse(readFileSync(join(fix.dir, "package.json"), "utf8"));
     assert.equal(pkg.dependencies["@agent-browser/eve"], undefined);
-    assert.equal(pkg.dependencies["@github-tools/eve-extension"], "0.8.1");
+    assert.equal(pkg.dependencies["@github-tools/eve-extension"], "0.16.0");
     assert.equal(pkg.registries["@kybernesis"], `https://registry.kybernesis.ai/r/${EVE_LINE_TAG}/{name}.json`);
     assert.equal(existsSync(join(fix.dir, "agent/extensions/browser.ts")), false);
     assert.match(readFileSync(join(fix.dir, "evals/evals.config.ts"), "utf8"), /p\.decisionModel\("judge"\)/);
@@ -1075,7 +1075,7 @@ test("--check lists the third-party moves with the package changes", () => {
     const plan = JSON.parse(result.stdout.split("\n").find((l) => l.startsWith("KYB_UPGRADE_PLAN ")).slice(17));
     assert.deepEqual(plan.changes, [
       { name: "@agent-browser/eve", from: "0.34.0", to: "removed" },
-      { name: "@github-tools/eve-extension", from: "^0.8.0", to: "0.8.1" },
+      { name: "@github-tools/eve-extension", from: "^0.8.0", to: "0.16.0" },
     ]);
     assert.doesNotMatch(commandLog(fix), /^npm install/m);
   } finally {
